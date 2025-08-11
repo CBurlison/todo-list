@@ -15,9 +15,13 @@ fn main() {
 
     let stdin = io::stdin();
     let mut stdout = io::stdout().lock();
-    let mut todo_list: Vec<ToDoItem> = vec![];
-    let mut cur_id: i64 = 0;
-    let mut cur_save: String = String::new();
+
+    let mut save_data: SaveData = SaveData {
+        list: vec![],
+        max_id: 0
+    };
+
+    let mut cur_save: String;
     
     
     match File::open(active_save_file) {
@@ -32,7 +36,7 @@ fn main() {
             
             match File::open(&cur_save) {
                 Ok(mut sf) => {
-                    load_saved_list(&mut stdout, &mut todo_list, &mut cur_id, &mut sf);
+                    load_saved_list(&mut stdout, &mut save_data, &mut sf);
                 }
                 Err(_) => {
                     _ = stdout.write(format!("{} is not a valid file!\n", &cur_save).as_bytes());
@@ -59,15 +63,15 @@ fn main() {
                 if matches.get_one::<bool>("e").unwrap().clone() {
                     exit(0);
                 } else if matches.contains_id("a") {
-                    add_todo_item(&mut stdout, &mut todo_list, &mut cur_id, &matches);
+                    add_todo_item(&mut stdout, &mut save_data.list, &mut save_data.max_id, &matches);
                 } else if matches.contains_id("r") {
-                    remove_todo_item(&mut todo_list, &matches);
+                    remove_todo_item(&mut save_data.list, &matches);
                 } else if matches.get_one::<bool>("p").unwrap().clone() {
-                    list_todo_items(&mut stdout, &todo_list);
+                    list_todo_items(&mut stdout, &save_data.list);
                 } else if matches.contains_id("s") {
-                    save_list(active_save_file, &todo_list, cur_id, &mut cur_save, matches);
+                    save_list(active_save_file, &save_data, &mut cur_save, matches);
                 } else if matches.contains_id("l") {
-                    command_load_saved_list(active_save_file, &mut stdout, &mut todo_list, &mut cur_id, &mut cur_save, matches);
+                    command_load_saved_list(active_save_file, &mut stdout, &mut save_data, &mut cur_save, matches);
                 }
             }
             Err(e) => {
@@ -81,7 +85,7 @@ fn main() {
     }
 }
 
-fn command_load_saved_list(active_save_file: &'static str, stdout: &mut io::StdoutLock<'static>, todo_list: &mut Vec<ToDoItem>, cur_id: &mut i64, cur_save: &mut String, matches: clap::ArgMatches) {
+fn command_load_saved_list(active_save_file: &'static str, stdout: &mut io::StdoutLock<'static>, save_data: &mut SaveData, cur_save: &mut String, matches: clap::ArgMatches) {
     let val = matches.get_one::<String>("l").unwrap();
                     
     match File::open(&val) {
@@ -91,7 +95,7 @@ fn command_load_saved_list(active_save_file: &'static str, stdout: &mut io::Stdo
             let mut file = File::create(active_save_file).unwrap();
             _= file.write_all(&cur_save.as_bytes());
 
-            load_saved_list(stdout, todo_list, cur_id, &mut sf);
+            load_saved_list(stdout, save_data, &mut sf);
         }
         Err(_) => {
             _ = stdout.write(format!("{} is not a valid file!\n", val).as_bytes());
@@ -99,7 +103,7 @@ fn command_load_saved_list(active_save_file: &'static str, stdout: &mut io::Stdo
     }
 }
 
-fn save_list(active_save_file: &'static str, todo_list: &Vec<ToDoItem>, cur_id: i64, cur_save: &mut String, matches: clap::ArgMatches) {
+fn save_list(active_save_file: &'static str, save_data: &SaveData, cur_save: &mut String, matches: clap::ArgMatches) {
     let val = matches.get_one::<String>("s");
 
     if val != None {
@@ -109,17 +113,12 @@ fn save_list(active_save_file: &'static str, todo_list: &Vec<ToDoItem>, cur_id: 
         _= file.write_all(&cur_save.as_bytes());
     }
 
-    let save_data = SaveData{
-        max_id: cur_id,
-        list: clone_todo(todo_list)
-    };
-
-    let data = serde_json::to_string(&save_data).unwrap();
+    let data = serde_json::to_string(save_data).unwrap();
     let mut file = File::create(&*cur_save).unwrap();
     _= file.write_all(data.as_bytes());
 }
 
-fn load_saved_list(stdout: &mut io::StdoutLock<'static>, todo_list: &mut Vec<ToDoItem>, cur_id: &mut i64, save_file: &mut File) {
+fn load_saved_list(stdout: &mut io::StdoutLock<'static>, save_data: &mut SaveData, save_file: &mut File) {
     let mut sf_buffer = vec![];
 
     // read up to 10 bytes
@@ -128,10 +127,9 @@ fn load_saved_list(stdout: &mut io::StdoutLock<'static>, todo_list: &mut Vec<ToD
     let save_str = String::from_utf8(sf_buffer).unwrap();
     let data: SaveData = serde_json::from_str(&save_str).unwrap();
     
-    *todo_list = data.list;
-    *cur_id = data.max_id;
+    *save_data = data;
 
-    list_todo_items(stdout, &todo_list);
+    list_todo_items(stdout, &save_data.list);
 }
 
 fn list_todo_items(stdout: &mut io::StdoutLock<'static>, todo_list: &Vec<ToDoItem>) {
@@ -173,16 +171,6 @@ fn get_user_input(stdin: &io::Stdin) -> Vec<String> {
 
     let test_args = split(user_input.trim()).unwrap();
     test_args
-}
-
-fn clone_todo(todo_list: &Vec<ToDoItem>) -> Vec<ToDoItem> {
-    let mut new_vec: Vec<ToDoItem> = Vec::new();
-
-    for i in 0..todo_list.len() {
-        new_vec.push(todo_list[i].clone());
-    }
-
-    new_vec
 }
 
 fn print_help(stdout: &mut io::StdoutLock<'static>) {
