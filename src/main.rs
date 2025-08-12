@@ -60,13 +60,13 @@ fn main() {
 
         match get_command().try_get_matches_from(test_args) {
             Ok(matches) => {
-                if matches.get_one::<bool>("e").unwrap().clone() {
+                if *matches.get_one::<bool>("e").unwrap() {
                     exit(0);
                 } else if matches.contains_id("a") {
                     add_todo_item(&mut stdout, &mut save_data.list, &mut save_data.max_id, &matches);
                 } else if matches.contains_id("r") {
                     remove_todo_item(&mut save_data.list, &matches);
-                } else if matches.get_one::<bool>("p").unwrap().clone() {
+                } else if *matches.get_one::<bool>("p").unwrap() {
                     list_todo_items(&mut stdout, &save_data.list);
                 } else if matches.contains_id("s") {
                     save_list(active_save_file, &save_data, &mut cur_save, matches);
@@ -154,7 +154,7 @@ fn remove_todo_item(todo_list: &mut Vec<ToDoItem>, matches: &clap::ArgMatches) {
 fn add_todo_item(stdout: &mut io::StdoutLock<'static>, todo_list: &mut Vec<ToDoItem>, cur_id: &mut i64, matches: &clap::ArgMatches) {
     let val = matches.get_one::<String>("a").unwrap();
     let new_item = ToDoItem { id: *cur_id, value: val.clone() };
-
+    
     _= stdout.write(format!("Added item: {} - {}\n", cur_id, &val).as_bytes());
 
     *cur_id = *cur_id + 1;
